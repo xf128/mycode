@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="icon" href="/favicon.ico">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>打地鼠游戏</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #2c3e50;
+        }
+        #gameContainer {
+            position: relative;
+            width: 400px;
+            height: 400px;
+        }
+        #holesGrid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            padding: 20px;
+        }
+        .hole {
+            width: 80px;
+            height: 80px;
+            background: #8b4513;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+        }
+        .mole {
+            width: 80px;
+            height: 80px;
+            background: url('mole.png') center/contain no-repeat;
+            border-radius: 50%;
+            position: absolute;
+            bottom: -80px;
+            left: 0;
+            transition: bottom 0.3s;
+            cursor: pointer;
+        }
+        .mole.active {
+            bottom: 0;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        #hammer {
+            width: 40px;
+            height: 40px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 3v5h5v2h-5v5h-2v-5H6V8h5V3h2z" fill="%23ffffff"/></svg>');
+            position: absolute;
+            pointer-events: none;
+            transform: rotate(-45deg);
+            opacity: 0;
+        }
+        #scoreBoard {
+            color: #ecf0f1;
+            font-family: Arial, sans-serif;
+            font-size: 24px;
+            margin: 20px 0;
+        }
+        @keyframes hammerHit {
+            0% { transform: rotate(-45deg) scale(1); }
+            50% { transform: rotate(-30deg) scale(1.2); }
+            100% { transform: rotate(-45deg) scale(1); }
+        }
+
+        @keyframes scorePop {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-30px); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <button id="startButton" style="margin: 10px; padding: 8px 16px; background: #27ae60; color: white; border: none; border-radius: 4px; cursor: pointer;">开始游戏</button>
+    <div id="scoreBoard">得分: 0 剩余时间: 10秒</div>
+    <div id="gameContainer">
+        <div id="holesGrid">
+            <div class="hole"></div>
+            <div class="hole"></div>
+            <div class="hole"></div>
+            <div class="hole"></div>
+            <div class="hole"></div>
+            <div class="hole"></div>
+            <div class="hole"></div>
+            <div class="hole"></div>
+            <div class="hole"></div>
+        </div>
+        <div id="hammer"></div>
+    </div>
+
+    <script>
+        const holes = document.querySelectorAll('.hole');
+        const scoreBoard = document.getElementById('scoreBoard');
+        
+        const hammer = document.getElementById('hammer');
+        const appearSound = new Audio('appear.mp3');
+appearSound.onerror = () => console.error('音效加载失败');
+const hitSound = new Audio('./hit.mp3');
+// 创建静音音频激活播放权限
+// 初始化时自动触发静音播放
+const silentAudio = new Audio('data:audio/wav;base64,UklGRl9vT19XQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YU');
+silentAudio.volume = 0;
+silentAudio.play().then(() => {
+  // 预加载游戏音效
+  appearSound.load();
+  hitSound.load();
+}).catch(() => {});
+
+// 用户点击时再次确认权限
+const unlockAudio = () => {
+  silentAudio.play().catch(() => {});
+  document.removeEventListener('click', unlockAudio);
+};
+document.addEventListener('click', unlockAudio);
+hitSound.onerror = () => console.error('音效加载失败');
+        
+        let score = 0;
+        let timeLeft = 10;
+        let gameActive = false;
+        let moleInterval;
+        
+        function startGame() {
+            // 清除旧定时器和地鼠
+            clearInterval(moleInterval);
+            stopAllMoles();
+            
+            gameActive = true;
+            score = 0;
+            timeLeft = 10;
+            scoreBoard.textContent = `得分: 0 剩余时间: 10秒`;
+            moleInterval = setInterval(popMole, 800);
+            startTimer();
+        }
+
+        document.getElementById('startButton').addEventListener('click', startGame);
+
+        // 生成随机地鼠
+        function popMole() {
+            if (!gameActive) return;
+            
+            const hole = holes[Math.floor(Math.random() * holes.length)];
+            const mole = document.createElement('div');
+            mole.className = 'mole';
+            
+            hole.appendChild(mole);
+            const showMole = async () => {
+  await new Promise(resolve => {
+    const transitionEnd = () => {
+      mole.removeEventListener('transitionend', transitionEnd);
+      resolve();
+    };
+    mole.classList.add('active');
+    mole.addEventListener('transitionend', transitionEnd);
+    appearSound.play().catch(error => console.error('出现音效播放失败:', error));
+  });
+  
+  // 统一移除逻辑
+  const hideAfter = Math.random() * 700 + 800;
+  const hideTimer = setTimeout(() => {
+    mole.classList.remove('active');
+    const removeMole = () => {
+        if (mole.parentElement) mole.remove();
+        mole.removeEventListener('transitionend', removeMole);
+    };
+    mole.addEventListener('transitionend', removeMole);
+    // 后备移除逻辑
+    setTimeout(removeMole, 1500);
+  }, hideAfter);
+  
+  // 点击时清除定时器
+  mole.dataset.timer = hideTimer;
+};
+showMole().catch(console.error);
+appearSound.play().catch(error => console.error('出现音效播放失败:', error));
+            
+            mole.addEventListener('click', function handleClick() {
+  if (mole.classList.contains('active') && mole.parentElement) {
+    // 清除所有相关定时器
+    clearTimeout(mole.dataset.timer);
+    clearTimeout(mole.dataset.fallbackTimer);
+    
+    // 立即隐藏地鼠
+    mole.style.transition = 'none';
+    mole.style.bottom = '-80px';
+    
+    hitSound.play().catch(error => console.error('音效播放失败:', error));
+    score += 10;
+    scoreBoard.textContent = `得分: ${score} 剩余时间: ${Math.max(timeLeft, 0)}秒`;
+    
+    // 锤击动画
+    hammer.style.opacity = '1';
+    hammer.style.left = `${event.pageX - 20}px`;
+    hammer.style.top = `${event.pageY - 20}px`;
+    hammer.style.animation = 'hammerHit 200ms';
+    setTimeout(() => {
+        hammer.style.animation = '';
+        hammer.style.opacity = '0';
+    }, 200);
+
+    // 双重确认移除机制
+    const safeRemove = () => {
+        if (mole.parentElement) {
+            mole.removeEventListener('transitionend', safeRemove);
+            mole.remove();
+        }
+    };
+    
+    // 强制移除后备
+    mole.dataset.fallbackTimer = setTimeout(() => {
+        safeRemove();
+        console.log('后备移除触发');
+    }, 500);
+    
+    // 立即触发移除流程
+    requestAnimationFrame(() => {
+        mole.style.transition = 'bottom 0.3s';
+        mole.classList.remove('active');
+        mole.addEventListener('transitionend', safeRemove);
+    });
+  }
+  this.removeEventListener('click', handleClick);
+});
+
+            setTimeout(() => {
+                mole.remove();
+            }, Math.random() * 700 + 800);
+        }
+
+        // 游戏倒计时
+        function startTimer() {
+            let timer = setInterval(() => {
+                timeLeft--;
+                scoreBoard.textContent = `得分: ${score} 剩余时间: ${Math.max(timeLeft, 0)}秒`;
+                
+                if (timeLeft <= 0) {
+                    gameActive = false;
+                    clearInterval(timer);
+                    stopAllMoles();
+                    scoreBoard.textContent = `游戏结束！最终得分: ${score}`;
+                }
+            }, 1000);
+            return timer;
+        }
+
+        function stopAllMoles() {
+            clearInterval(moleInterval);
+            holes.forEach(hole => {
+                const moles = hole.querySelectorAll('.mole');
+                moles.forEach(mole => {
+                    clearTimeout(mole.dataset.timer);
+                    clearTimeout(mole.dataset.fallbackTimer);
+                    mole.remove();
+                });
+            });
+        }
+    </script>
+</body>
+</html>
